@@ -2,9 +2,10 @@
   "name": "calculator",
   "version": "1.0.0",
   "description": "",
-  "main": "calculator.js",
+  "main": "caliculator.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "node caliculator.js",
+    "test": "node --test"
   },
   "author": "rohith bn",
   "license": "ISC",
