@@ -1,15 +1,17 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-   
-    <title>BMI Calculator</title>
-</head>
-<body>
-    <h1>BMI Calculator</h1>
-    <form action="/bmiCalculator" method="post">
-    <input type="text" name="Weight" placeholder="Weight">
-    <input type="text" name="Height" placeholder="Height">
-    <button>type="submit" name="Submit">calculate BMI</button>
-</form>
-</body>
-</html>
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Private, local adult BMI calculator"><title>BMI calculator</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef3f7;color:#172b3c;font:16px/1.6 system-ui,sans-serif}main{max-width:580px;margin:5vh auto;padding:clamp(18px,5vw,38px);background:white;border:1px solid #dbe4ec;border-radius:24px;box-shadow:0 14px 45px #142b4210}h1{line-height:1.1}label{display:grid;gap:6px;margin:16px 0}input,select,button{font:inherit;padding:12px;border:1px solid #a8bacb;border-radius:9px}button{background:#075985;color:white;cursor:pointer;width:100%;font-weight:bold}output{display:block;padding:18px;background:#e6f4fa;border-radius:12px;margin-top:20px;font-weight:700;font-size:1.3rem}small{color:#425466;display:block;margin-top:12px}*:focus-visible{outline:3px solid #0284c7;outline-offset:3px}
+</style></head><body><main>
+<p>WELLNESS · ADULT SCREENING</p><h1>Body mass index</h1><p>Calculate locally using metric or US customary units. No measurements are saved or sent when JavaScript is enabled.</p>
+<form id="calc" action="/bmiCalculator" method="post"><label>Units<select id="unit"><option value="metric">Metric (kg / m)</option><option value="us">US (lb / in)</option></select></label>
+<label><span id="weight-label">Weight (kg)</span><input id="weight" name="Weight" type="number" step="any" min="0.001" required></label>
+<label><span id="height-label">Height (m)</span><input id="height" name="Height" type="number" step="any" min="0.001" required></label>
+<button>Calculate BMI</button></form><output id="result" role="status">Enter your measurements</output>
+<noscript><p>Server calculation supports metric units only. Select metric and use kg and meters.</p></noscript><small>For adults only. BMI does not directly measure body fat and is not a diagnosis. Children need age-specific assessment.</small>
+</main><script>
+'use strict';
+const unit=document.getElementById('unit'), weight=document.getElementById('weight'),height=document.getElementById('height'),result=document.getElementById('result');
+unit.addEventListener('change',()=>{const us=unit.value==='us';document.getElementById('weight-label').textContent=us?'Weight (lb)':'Weight (kg)';document.getElementById('height-label').textContent=us?'Height (in)':'Height (m)';weight.value='';height.value='';result.textContent='Enter your measurements';});
+document.getElementById('calc').addEventListener('submit',e=>{e.preventDefault();const us=unit.value==='us';const w=weight.valueAsNumber*(us?0.45359237:1),h=height.valueAsNumber*(us?0.0254:1);const bmi=w/(h*h);result.textContent=Number.isFinite(bmi)&&w>0&&w<=1000&&h>0&&h<=3?'BMI: '+bmi.toFixed(1)+' kg/m²':'Enter valid positive measurements.';});
+</script></body></html>
