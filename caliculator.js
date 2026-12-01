@@ -1,7 +1,9 @@
 'use strict';
-const express = require('express');
-const path = require('path');
-const app = express();
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const page = fs.readFileSync(path.join(__dirname, 'bmiCalculator.html'));
+const maxBody = 2048;
 
 function calculateBMI(weightKg, heightM) {
   if (typeof weightKg !== 'number' || typeof heightM !== 'number' ||
@@ -12,22 +14,55 @@ function calculateBMI(weightKg, heightM) {
   return weightKg / (heightM * heightM);
 }
 
-app.disable('x-powered-by');
-app.use(express.urlencoded({extended: false, limit: '2kb', parameterLimit: 4}));
-app.get(['/', '/bmiCalculator'], (req, res) => {
-  res.sendFile(path.join(__dirname, 'bmiCalculator.html'));
-});
-app.post('/bmiCalculator', (req, res) => {
-  try {
-    const {Weight, Height} = req.body || {};
-    if (typeof Weight !== 'string' || typeof Height !== 'string' || !Weight.trim() || !Height.trim()) throw new RangeError('Weight and height are required.');
-    const bmi = calculateBMI(Number(Weight), Number(Height));
-    res.type('text/plain').send('BMI: ' + bmi.toFixed(1) + ' kg/m². Adult screening estimate, not a diagnosis.');
-  } catch (err) {
-    res.status(400).type('text/plain').send(err.message);
-  }
-});
-if (require.main === module) {
-  app.listen(Number(process.env.PORT || 3000), process.env.HOST || '127.0.0.1', () => console.log('BMI calculator ready'));
+function reply(res, status, content, type = 'text/plain; charset=utf-8') {
+  res.writeHead(status, {'Content-Type': type, 'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
+    'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"});
+  res.end(content);
 }
-module.exports = {app, calculateBMI};
+
+async function app(req, res) {
+  const route = (req.url || '').split('?')[0];
+  if (req.method === 'GET' && ['/', '/bmiCalculator'].includes(route)) {
+    return reply(res, 200, page, 'text/html; charset=utf-8');
+  }
+  if (req.method !== 'POST' || route !== '/bmiCalculator') return reply(res, 404, 'Not found.');
+  if ((req.headers['content-type'] || '').split(';')[0].trim().toLowerCase() !== 'application/x-www-form-urlencoded') {
+    return reply(res, 415, 'Use URL-encoded form data.');
+  }
+  if (Number(req.headers['content-length'] || 0) > maxBody) {
+    res.setHeader('Connection', 'close');
+    req.resume();
+    return reply(res, 413, 'Request too large.');
+  }
+  const chunks = [];
+  let size = 0;
+  try {
+    for await (const chunk of req) {
+      size += chunk.length;
+      if (size > maxBody) {
+        res.setHeader('Connection', 'close');
+        reply(res, 413, 'Request too large.');
+        return;
+      }
+      chunks.push(chunk);
+    }
+    const form = new URLSearchParams(Buffer.concat(chunks).toString('utf8'));
+    if (form.getAll('Weight').length !== 1 || form.getAll('Height').length !== 1 ||
+        !form.get('Weight').trim() || !form.get('Height').trim()) {
+      return reply(res, 400, 'Weight and height are required.');
+    }
+    const bmi = calculateBMI(Number(form.get('Weight')), Number(form.get('Height')));
+    return reply(res, 200, 'BMI: ' + bmi.toFixed(1) + ' kg/m². Adult screening estimate, not a diagnosis.');
+  } catch (err) {
+    if (!res.headersSent && !res.destroyed) reply(res, 400, 'Invalid or interrupted request.');
+  }
+}
+
+function createServer() {
+  return http.createServer({requestTimeout: 15000, headersTimeout: 10000, keepAliveTimeout: 2000, maxHeaderSize: 8192}, app);
+}
+if (require.main === module) {
+  createServer().listen(Number(process.env.PORT || 3000), process.env.HOST || '127.0.0.1', () => console.log('BMI calculator ready'));
+}
+module.exports = {app, calculateBMI, createServer};
